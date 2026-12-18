@@ -29,7 +29,7 @@ header-includes: |
 
 | Revision | Date       | Author(s)    | Description                     |
 | :---     | :---       | :---         | :---                            |
-| WIP      | 2026/11/20 | Jim Harford  | Under HEAVY construction        |
+| WIP      | 2026/12/18 | Jim Harford  | Under HEAVY construction        |
 
 ---  
 
@@ -390,13 +390,16 @@ A *setup_stream* transaction is used either to establish a new telemetry stream,
 * *sender_address*: the network address (e.g. IP address) of the node that will send metric reports.
 * *receiver_address*: the network address (e.g. IP address) of the node that will receive metric reports.
 * *interarrival_usec* (uint_t): when parameter “push” is TRUE, this parameter specificies the time duration between successive metric reports autonomously sent by the sending node; otherwise, this parameter is ignored.
-* *sections*[]: 
-    * *stats_interval* (boolean): the time between successive stream reports, in micro-seconds.
-    * *reporting_format* (value_format_t): specifies the format in which a meter reports its value.  For example 64-bit unsigned integers, 32-bit signed integers, 16-bit floating point.
-    * *meters*[]: 
+* *num_segments* (unsigned integer): the number of elements in the following array of segments.
+* *segments*[]:
+    * *reporting_format* (enum value_format_t): specifies the format in which a meter reports its value.  For example 64-bit unsigned integers, 32-bit signed integers, 16-bit floating point.
+    * *num_meters* (unsigned integer): the number of elements in the following array of meters.
+    * *meters*[]:
         * *name* (string): identifies a meter type.
         * *local_path* (string): identifies the local location of a meter.
         * *virtual_index* (uint_t): identifies a specific instance of a meter type at a local location.
+        * *value_aggregation* (enum value_aggregation_t) specifies the aggregation type employed to report the interarrival period as a single value.  For example "current", "minimum", "maximum", "average".
+        * *measurement_scale* (enum measurement_scale_t) specifies a label that implies which mathematical operations are valid for the purposes of statistical analysis.  For example "nominal", "ordinal", "interval", "ratio".
         * *emit_events* (boolean): if TRUE, notification of certain asynchronous events shall be autonomously send by the sending node to indicate infrequent conditions that may require attention (e.g. temperature too high, too many packet receive errors, CPU is mostly idle).  Note that such event reports may be sent without metric values specified for the stream.  Such event-only notifications do not factor into the frequency of metric reports specified by interarrival_usec.
 
 #### setup_stream_accept
@@ -407,7 +410,7 @@ A *setup_stream* transaction is used either to establish a new telemetry stream,
 
 * *stream_ID* (handle_t): same semantics as the request message.
 * *result* (return_code_t): indicates the reason that the request was rejected.
-The remaining parameters are identical to those found in setup_stream_request.  In this case, they are considered suggestions by the target non-control node which would result in a successful stream setup.
+* The remaining parameters are identical to those found in setup_stream_request.  In this case, they are considered suggestions by the target non-control node which would result in a successful stream setup.
 
 ### start_stream
 
@@ -447,6 +450,31 @@ A *teardown_stream* transaction is used to terminate an existing telemetry strea
 
 * *stream_ID* (handle_t): same semantics as the request message.
 * *result* (return_code_t): indicates either success or the reason that the request was rejected.
+
+## Telemetry Transport
+
+The following messages are to used to communicate meter observations from a sending node to a receiving node.
+
+### request_metrics
+
+A *request_metrics* message is initiated by the receiving node to request that the sending node transmit meter observations towards the receiving node.  Note that this message in only used when the stream operates in *pull mode*.
+
+* *stream_ID* (handle_t): identifies the relevant telemetry stream, which was previously established via a setup_stream message exchange.
+
+### send_metrics
+
+A *send_metrics* message is initiated by the sending node to transmit meter observations towards the receiving node.  If the stream operates in *pull mode*, then this message is a response to the receiving node's previous request_metrics request.
+
+The inclusion, ordering, and formating of all meter values within this message shall be consistent with the inclusion, ordering, and formating of all meters specified as parameters of the most recent successfull setup_stream transaction for this stream.
+
+* *stream_ID* (handle_t): identifies the relevant telemetry stream, which was previously established via a successful setup_stream message exchange.
+
+* *timestamp* (timestamp_t): specifies the time that this message was created from the underlying sources.
+* *num_segments* (unsigned integer): the number of elements in the following array of segments.
+* *segments*[]:
+    * *num_meters* (unsigned integer): the number of elements in the following array of meters.
+    * *meters*[]:
+        * *value*: a numerical characterization of a meter observation.
 
 ---
 
